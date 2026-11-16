@@ -41,6 +41,7 @@ import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Duration
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Duration.Companion.seconds
 
 class SleepTimerTileService : SuspendingTileService() {
     companion object {
@@ -50,7 +51,7 @@ class SleepTimerTileService : SuspendingTileService() {
             updateJob?.cancel()
 
             updateJob = appLib.appScope.launch {
-                delay(1000)
+                delay(1.seconds)
                 if (isActive) {
                     Logger.debug(TAG, "requesting tile update")
                     getUpdater(context).requestUpdate(SleepTimerTileService::class.java)
@@ -192,12 +193,12 @@ class SleepTimerTileService : SuspendingTileService() {
 
             // Try to await for full metadata change
             runCatching {
-                withTimeoutOrNull(5000) {
+                withTimeoutOrNull(5.seconds) {
                     supervisorScope {
                         tileStateFlow.filterNotNull().collectLatest { newState ->
                             if (!newState.isEmpty) {
                                 tileState = newState
-                                coroutineContext.cancel()
+                                this@supervisorScope.coroutineContext.cancel()
                             }
                         }
                     }
