@@ -43,6 +43,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -76,6 +77,11 @@ import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.TextButton
 import androidx.wear.compose.material3.TextButtonDefaults
 import androidx.wear.compose.material3.TimeText
+import androidx.wear.compose.material3.onehandedgesture.OneHandedGestureAction
+import androidx.wear.compose.material3.onehandedgesture.OneHandedGestureClickIndicator
+import androidx.wear.compose.material3.onehandedgesture.OneHandedGestureClickIndicatorState
+import androidx.wear.compose.material3.onehandedgesture.oneHandedGesture
+import androidx.wear.compose.material3.onehandedgesture.rememberOneHandedGestureConfiguration
 import androidx.wear.compose.material3.ripple
 import androidx.wear.compose.ui.tooling.preview.WearPreviewFontScales
 import com.google.android.horologist.compose.rotaryinput.accumulatedBehavior
@@ -231,6 +237,7 @@ private fun StartTimerScreen(
 ) {
     val context = LocalContext.current
     val isPreview = LocalInspectionMode.current
+    val coroutineScope = rememberCoroutineScope()
 
     val configuration = LocalConfiguration.current
     val isLargeHeight = configuration.screenHeightDp >= 225f
@@ -444,17 +451,39 @@ private fun StartTimerScreen(
                             Box(
                                 contentAlignment = Alignment.BottomCenter
                             ) {
+                                val gestureConfig = rememberOneHandedGestureConfiguration(
+                                    action = OneHandedGestureAction.Primary
+                                )
+                                val indicatorState =
+                                    remember { OneHandedGestureClickIndicatorState() }
+                                val interactionSource = remember { MutableInteractionSource() }
+                                val onClickAction = {
+                                    Settings.setLastTimeSet(state.getTimerLengthInMins())
+                                    onTimerOperation(START)
+                                }
+
                                 FilledIconButton(
-                                    modifier = Modifier.align(Alignment.BottomCenter),
-                                    onClick = {
-                                        Settings.setLastTimeSet(state.getTimerLengthInMins())
-                                        onTimerOperation(START)
-                                    }
+                                    modifier = Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .oneHandedGesture(
+                                            gestureConfiguration = gestureConfig,
+                                            interactionSource = interactionSource,
+                                            onGestureLabel = stringResource(sharedRes.string.label_start),
+                                            onGestureAvailable = { coroutineScope.launch { indicatorState.showIndicator() } },
+                                            onGesture = onClickAction
+                                        ),
+                                    interactionSource = interactionSource,
+                                    onClick = onClickAction
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.PlayArrow,
-                                        contentDescription = stringResource(id = sharedRes.string.label_start)
-                                    )
+                                    OneHandedGestureClickIndicator(
+                                        gestureConfiguration = gestureConfig,
+                                        state = indicatorState
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.PlayArrow,
+                                            contentDescription = stringResource(id = sharedRes.string.label_start)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -522,6 +551,7 @@ private fun TimerInProgressScreen(
 ) {
     val context = LocalContext.current
     val isPreview = LocalInspectionMode.current
+    val coroutineScope = rememberCoroutineScope()
 
     val configuration = LocalConfiguration.current
     val screenHeightDp = configuration.screenHeightDp.dp
@@ -693,16 +723,37 @@ private fun TimerInProgressScreen(
                     Box(
                         contentAlignment = Alignment.BottomCenter
                     ) {
+                        val gestureConfig = rememberOneHandedGestureConfiguration(
+                            action = OneHandedGestureAction.Primary
+                        )
+                        val indicatorState = remember { OneHandedGestureClickIndicatorState() }
+                        val interactionSource = remember { MutableInteractionSource() }
+                        val onClickAction = {
+                            onTimerOperation(TimerOperation.STOP)
+                        }
+
                         FilledIconButton(
-                            modifier = Modifier.align(Alignment.BottomCenter),
-                            onClick = {
-                                onTimerOperation(TimerOperation.STOP)
-                            }
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .oneHandedGesture(
+                                    gestureConfiguration = gestureConfig,
+                                    interactionSource = interactionSource,
+                                    onGestureLabel = stringResource(sharedRes.string.label_stop),
+                                    onGestureAvailable = { coroutineScope.launch { indicatorState.showIndicator() } },
+                                    onGesture = onClickAction
+                                ),
+                            interactionSource = interactionSource,
+                            onClick = onClickAction
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Stop,
-                                contentDescription = stringResource(id = sharedRes.string.label_stop)
-                            )
+                            OneHandedGestureClickIndicator(
+                                gestureConfiguration = gestureConfig,
+                                state = indicatorState
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Stop,
+                                    contentDescription = stringResource(id = sharedRes.string.label_stop)
+                                )
+                            }
                         }
                     }
                 }
