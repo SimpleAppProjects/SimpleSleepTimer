@@ -1,19 +1,12 @@
-@file:OptIn(ExperimentalHorologistApi::class)
-
 package com.thewizrd.simplesleeptimer.wearable.tiles
 
 import android.content.Context
 import android.os.Bundle
 import android.os.SystemClock
-import androidx.concurrent.futures.SuspendToFutureAdapter
-import androidx.lifecycle.lifecycleScope
-import androidx.wear.protolayout.ResourceBuilders
+import androidx.wear.protolayout.material3.MaterialScope
 import androidx.wear.tiles.EventBuilders.TileInteractionEvent
 import androidx.wear.tiles.RequestBuilders
 import androidx.wear.tiles.TileBuilders
-import com.google.android.horologist.annotations.ExperimentalHorologistApi
-import com.google.android.horologist.tiles.SuspendingTileService
-import com.google.common.util.concurrent.ListenableFuture
 import com.thewizrd.shared_resources.appLib
 import com.thewizrd.shared_resources.utils.AnalyticsLogger
 import com.thewizrd.shared_resources.utils.Logger
@@ -43,7 +36,7 @@ import java.time.Duration
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.seconds
 
-class SleepTimerTileService : SuspendingTileService() {
+class SleepTimerTileService : BaseM3TileService() {
     companion object {
         private const val TAG = "SleepTimerTileService"
 
@@ -94,7 +87,7 @@ class SleepTimerTileService : SuspendingTileService() {
                 )
             }
             .stateIn(
-                lifecycleScope,
+                serviceScope,
                 started = SharingStarted.WhileSubscribed(2000),
                 initialValue = null
             )
@@ -107,14 +100,14 @@ class SleepTimerTileService : SuspendingTileService() {
         super.onDestroy()
     }
 
-    private fun onTileInteractionEnterEvent(requestParams: TileInteractionEvent) {
+    override fun onTileInteractionEnterEvent(requestParams: TileInteractionEvent) {
         Logger.debug(TAG, "onTileEnterEvent called with: tileId = ${requestParams.tileId}")
         AnalyticsLogger.logEvent("on_tile_enter", Bundle().apply {
             putString("tile", TAG)
         })
         isInFocus = true
 
-        lifecycleScope.launch {
+        serviceScope.launch {
             tileMessenger.checkConnectionStatus()
             tileMessenger.requestUpdate()
         }.invokeOnCompletion {
@@ -125,33 +118,12 @@ class SleepTimerTileService : SuspendingTileService() {
         }
     }
 
-    private fun onTileInteractionLeaveEvent(requestParams: TileInteractionEvent) {
+    override fun onTileInteractionLeaveEvent(requestParams: TileInteractionEvent) {
         Logger.debug(TAG, "$TAG: onTileLeaveEvent called with: tileId = ${requestParams.tileId}")
         isInFocus = false
     }
 
-    override fun onRecentInteractionEventsAsync(events: List<TileInteractionEvent>): ListenableFuture<Void?> {
-        return SuspendToFutureAdapter.launchFuture {
-            val lastEvent = events.lastOrNull()
-
-            when (lastEvent?.eventType) {
-                TileInteractionEvent.ENTER -> {
-                    onTileInteractionEnterEvent(lastEvent)
-                }
-
-                TileInteractionEvent.LEAVE -> {
-                    onTileInteractionLeaveEvent(lastEvent)
-                }
-
-                TileInteractionEvent.UNKNOWN -> { /* no-op */
-                }
-            }
-
-            null
-        }
-    }
-
-    override suspend fun tileRequest(requestParams: RequestBuilders.TileRequest): TileBuilders.Tile {
+    override suspend fun MaterialScope.tileResponse(requestParams: RequestBuilders.TileRequest): TileBuilders.Tile {
         Logger.debug(TAG, "tileRequest: ${requestParams.currentState}")
         val startTime = SystemClock.elapsedRealtimeNanos()
         isUpdating = true
@@ -181,7 +153,9 @@ class SleepTimerTileService : SuspendingTileService() {
         val endTime = SystemClock.elapsedRealtimeNanos()
         Logger.debug(TAG, "Duration - ${Duration.ofNanos(endTime - startTime)}")
         Logger.debug(TAG, "Rendering timeline...")
-        return tileRenderer.renderTimeline(tileState, requestParams)
+        return with(tileRenderer) {
+            renderTimeline(tileState, requestParams)
+        }
     }
 
     private suspend fun latestTileState(): RemoteTimerTileState {
@@ -207,9 +181,5 @@ class SleepTimerTileService : SuspendingTileService() {
         }
 
         return tileState
-    }
-
-    override suspend fun resourcesRequest(requestParams: RequestBuilders.ResourcesRequest): ResourceBuilders.Resources {
-        return tileRenderer.produceRequestedResources(Unit, requestParams)
     }
 }

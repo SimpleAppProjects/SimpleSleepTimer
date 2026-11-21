@@ -78,13 +78,14 @@ dependencies {
     implementation libs.kotlinx.coroutines.core
     implementation libs.kotlinx.coroutines.android
     implementation libs.kotlinx.coroutines.play.services
+    implementation libs.androidx.concurrent.futures.ktx
 
     implementation libs.appcompat
     implementation libs.androidx.core.ktx
     implementation libs.androidx.fragment.ktx
     implementation libs.lifecycle.runtime.ktx
     implementation libs.androidx.core.splashscreen
-    implementation(libs.datastore)
+    implementation libs.datastore
 
     implementation libs.androidx.constraintlayout
     implementation libs.androidx.recyclerview
@@ -111,7 +112,6 @@ dependencies {
     debugImplementation libs.wear.tiles.tooling
     implementation libs.wear.tiles.tooling.preview
     implementation libs.wear.protolayout.material3
-    implementation libs.horologist.tiles
 
     // WearOS Compose
     implementation libs.androidx.activity.compose
@@ -131,7 +131,6 @@ dependencies {
 
     implementation libs.accompanist.drawablepainter
     implementation libs.horologist.compose.layout
-    implementation libs.horologist.compose.tools
 
     androidTestImplementation platform(libs.compose.bom)
     androidTestImplementation libs.androidx.compose.ui.test.junit4
