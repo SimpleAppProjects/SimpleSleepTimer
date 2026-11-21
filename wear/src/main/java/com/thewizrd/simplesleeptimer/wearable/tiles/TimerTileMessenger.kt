@@ -35,7 +35,7 @@ class TimerTileMessenger(private val context: Context) :
     @Volatile
     private var mPhoneNodeWithApp: Node? = null
 
-    private val _connectionState = MutableStateFlow(WearConnectionStatus.DISCONNECTED)
+    private val _connectionState = MutableStateFlow(WearConnectionStatus.CONNECTING)
     val connectionState = _connectionState.stateIn(
         scope,
         SharingStarted.Eagerly,
