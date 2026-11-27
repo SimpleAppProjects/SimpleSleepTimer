@@ -23,7 +23,7 @@ android {
         minSdkVersion 26
         targetSdkVersion libs.versions.targetSdkVersion.get().toInteger()
         // NOTE: Version Code Format [TargetSDK, Version Name, Build Number, Variant Code (Android: 0, WearOS: 1)]
-        versionCode 371700031
+        versionCode 371700041
         versionName "1.7.0"
 
         vectorDrawables.useSupportLibrary = true
@@ -41,6 +41,9 @@ android {
             shrinkResources true
             crunchPngs true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            ndk {
+                debugSymbolLevel 'SYMBOL_TABLE'
+            }
         }
     }
 
