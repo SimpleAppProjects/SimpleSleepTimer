@@ -8,6 +8,7 @@ import androidx.wear.tiles.EventBuilders.TileInteractionEvent
 import androidx.wear.tiles.RequestBuilders
 import androidx.wear.tiles.TileBuilders
 import com.thewizrd.shared_resources.appLib
+import com.thewizrd.shared_resources.helpers.WearConnectionStatus
 import com.thewizrd.shared_resources.utils.AnalyticsLogger
 import com.thewizrd.shared_resources.utils.Logger
 import com.thewizrd.simplesleeptimer.datastore.remoteTimerDataStore
@@ -18,22 +19,19 @@ import com.thewizrd.simplesleeptimer.wearable.tiles.SleepTimerTileRenderer.Compa
 import com.thewizrd.simplesleeptimer.wearable.tiles.SleepTimerTileRenderer.Companion.ID_5MIN
 import com.thewizrd.simplesleeptimer.wearable.tiles.SleepTimerTileRenderer.Companion.ID_STOP
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Duration
-import kotlin.coroutines.cancellation.CancellationException
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.seconds
 
 class SleepTimerTileService : BaseM3TileService() {
@@ -53,14 +51,13 @@ class SleepTimerTileService : BaseM3TileService() {
         }
 
         @JvmStatic
-        @Volatile
-        var isInFocus: Boolean = false
-            private set
+        val isInFocus: Boolean get() = activeTiles.get() > 0
 
         @JvmStatic
-        @Volatile
-        var isUpdating: Boolean = false
-            private set
+        val isUpdating: Boolean get() = activeTileRequests.get() > 0
+
+        private val activeTiles = AtomicInteger(0)
+        private val activeTileRequests = AtomicInteger(0)
 
         private var updateJob: Job? = null
     }
@@ -88,13 +85,12 @@ class SleepTimerTileService : BaseM3TileService() {
             }
             .stateIn(
                 serviceScope,
-                started = SharingStarted.WhileSubscribed(2000),
+                started = SharingStarted.Eagerly,
                 initialValue = null
             )
     }
 
     override fun onDestroy() {
-        isUpdating = false
         Logger.debug(TAG, "destroying service...")
         tileMessenger.unregister()
         super.onDestroy()
@@ -105,56 +101,67 @@ class SleepTimerTileService : BaseM3TileService() {
         AnalyticsLogger.logEvent("on_tile_enter", Bundle().apply {
             putString("tile", TAG)
         })
-        isInFocus = true
+        activeTiles.incrementAndGet()
 
         serviceScope.launch {
             tileMessenger.checkConnectionStatus()
             tileMessenger.requestUpdate()
-        }.invokeOnCompletion {
-            if (it is CancellationException || !isUpdating) {
-                // If update timed out
-                requestTileUpdate(this)
-            }
         }
     }
 
     override fun onTileInteractionLeaveEvent(requestParams: TileInteractionEvent) {
         Logger.debug(TAG, "$TAG: onTileLeaveEvent called with: tileId = ${requestParams.tileId}")
-        isInFocus = false
+        activeTiles.decrementAndGet()
     }
 
     override suspend fun MaterialScope.tileResponse(requestParams: RequestBuilders.TileRequest): TileBuilders.Tile {
         Logger.debug(TAG, "tileRequest: ${requestParams.currentState}")
         val startTime = SystemClock.elapsedRealtimeNanos()
-        isUpdating = true
+        activeTileRequests.incrementAndGet()
 
-        tileMessenger.checkConnectionStatus()
+        try {
+            tileMessenger.checkConnectionStatus()
 
-        if (requestParams.currentState.lastClickableId.isNotBlank()) {
-            when (requestParams.currentState.lastClickableId) {
-                ID_5MIN -> tileMessenger.requestTimerStart(5)
-                ID_10MIN -> tileMessenger.requestTimerStart(10)
-                ID_15MIN -> tileMessenger.requestTimerStart(15)
-                ID_20MIN -> tileMessenger.requestTimerStart(20)
-                ID_30MIN -> tileMessenger.requestTimerStart(30)
-                ID_STOP -> tileMessenger.requestTimerStop()
+            if (requestParams.currentState.lastClickableId.isNotBlank()) {
+                when (requestParams.currentState.lastClickableId) {
+                    ID_5MIN -> tileMessenger.requestTimerStart(5)
+                    ID_10MIN -> tileMessenger.requestTimerStart(10)
+                    ID_15MIN -> tileMessenger.requestTimerStart(15)
+                    ID_20MIN -> tileMessenger.requestTimerStart(20)
+                    ID_30MIN -> tileMessenger.requestTimerStart(30)
+                    ID_STOP -> tileMessenger.requestTimerStop()
+                }
             }
-        }
 
-        isUpdating = false
-        val tileState = latestTileState()
+            // Try to await for connection status change only if necessary
+            if (tileStateFlow.value == null || tileStateFlow.value?.connectionStatus == WearConnectionStatus.CONNECTING) {
+                withTimeoutOrNull(2.seconds) {
+                    tileStateFlow.first { it?.connectionStatus == WearConnectionStatus.CONNECTED }
+                }
+            }
 
-        if (tileState.isEmpty) {
-            AnalyticsLogger.logEvent("dashtile_state_empty", Bundle().apply {
-                putBoolean("isCoroutineActive", currentCoroutineContext().isActive)
+            val tileState = latestTileState()
+
+            if (tileState.isEmpty) {
+                AnalyticsLogger.logEvent("remotetile_state_empty", Bundle().apply {
+                    putBoolean("isCoroutineActive", currentCoroutineContext().isActive)
+                })
+            }
+
+            Logger.debug(TAG, "Rendering timeline...")
+            return with(tileRenderer) {
+                renderTimeline(tileState, requestParams)
+            }
+        } finally {
+            activeTileRequests.decrementAndGet()
+
+            val endTime = SystemClock.elapsedRealtimeNanos()
+            val duration = Duration.ofNanos(endTime - startTime)
+            Logger.debug(TAG, "Duration - $duration")
+
+            AnalyticsLogger.logEvent("remotetile_tileRequest", Bundle().apply {
+                putLong("duration", duration.toMillis())
             })
-        }
-
-        val endTime = SystemClock.elapsedRealtimeNanos()
-        Logger.debug(TAG, "Duration - ${Duration.ofNanos(endTime - startTime)}")
-        Logger.debug(TAG, "Rendering timeline...")
-        return with(tileRenderer) {
-            renderTimeline(tileState, requestParams)
         }
     }
 
@@ -168,13 +175,8 @@ class SleepTimerTileService : BaseM3TileService() {
             // Try to await for full metadata change
             runCatching {
                 withTimeoutOrNull(5.seconds) {
-                    supervisorScope {
-                        tileStateFlow.filterNotNull().collectLatest { newState ->
-                            if (!newState.isEmpty) {
-                                tileState = newState
-                                this@supervisorScope.coroutineContext.cancel()
-                            }
-                        }
+                    tileState = tileStateFlow.filterNotNull().first { newState ->
+                        !newState.isEmpty
                     }
                 }
             }

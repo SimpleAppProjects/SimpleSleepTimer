@@ -1,10 +1,10 @@
 package com.thewizrd.simplesleeptimer.wearable.tiles
 
 import androidx.concurrent.futures.SuspendToFutureAdapter
-import androidx.wear.protolayout.material3.ColorScheme
 import androidx.wear.tiles.EventBuilders.TileInteractionEvent
 import androidx.wear.tiles.Material3TileService
 import com.google.common.util.concurrent.ListenableFuture
+import com.thewizrd.simplesleeptimer.ui.theme.wearTileColorScheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -14,7 +14,7 @@ abstract class BaseM3TileService(
     val serviceScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 ) : Material3TileService(
     allowDynamicTheme = true,
-    defaultColorScheme = ColorScheme(),
+    defaultColorScheme = wearTileColorScheme,
     serviceScope = serviceScope
 ) {
     final override fun onRecentInteractionEventsAsync(events: List<TileInteractionEvent?>): ListenableFuture<Void?> {

@@ -17,7 +17,7 @@ import kotlin.time.Duration.Companion.milliseconds
  * A [TileLayoutRenderer] designed with typical but restrictive limitations, such as a single tile
  * in the timeline, and fixed resources that will be updated by changing ids instead of version.
  */
-abstract class SingleTileLayoutRendererWithState<T, R>(
+abstract class SingleTileLayoutRendererWithState<T>(
     /**
      * The context to avoid passing in through each render method.
      */

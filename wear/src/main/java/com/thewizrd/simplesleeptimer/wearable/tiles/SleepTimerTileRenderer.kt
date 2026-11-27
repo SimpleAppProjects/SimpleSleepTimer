@@ -17,7 +17,7 @@ import com.thewizrd.simplesleeptimer.wearable.tiles.layouts.WearConnectionStatus
 import com.thewizrd.simplesleeptimer.wearable.tiles.layouts.getTapAction
 
 class SleepTimerTileRenderer(context: Context, debugResourceMode: Boolean = false) :
-    SingleTileLayoutRendererWithState<TimerState, Unit>(context, debugResourceMode) {
+    SingleTileLayoutRendererWithState<TimerState>(context, debugResourceMode) {
     companion object {
         internal const val ID_5MIN = "id_5m"
         internal const val ID_10MIN = "id_10m"

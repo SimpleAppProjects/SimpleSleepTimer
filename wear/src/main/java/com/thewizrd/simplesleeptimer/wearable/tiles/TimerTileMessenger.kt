@@ -45,6 +45,17 @@ class TimerTileMessenger(private val context: Context) :
     fun register() {
         Wearable.getCapabilityClient(context)
             .addListener(this, WearableHelper.CAPABILITY_PHONE_APP)
+
+        scope.launch {
+            connectionState.collect {
+                Logger.debug(TAG, "Connection status: $it")
+            }
+        }
+
+        scope.launch {
+            checkConnectionStatus()
+            requestUpdate()
+        }
     }
 
     fun unregister() {
