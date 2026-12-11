@@ -11,6 +11,8 @@ import android.text.format.DateUtils
 import android.view.KeyEvent
 import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationCompat.Metric.TimeDifference.FORMAT_CHRONOMETER
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.thewizrd.shared_resources.services.BaseTimerService
 import com.thewizrd.shared_resources.sleeptimer.TimerModel
@@ -20,6 +22,7 @@ import com.thewizrd.simplesleeptimer.R
 import com.thewizrd.simplesleeptimer.SleepTimerActivity
 import com.thewizrd.simplesleeptimer.preferences.Settings
 import com.thewizrd.simplesleeptimer.wearable.WearableManager
+import com.thewizrd.shared_resources.R as sharedRes
 
 class TimerService : BaseTimerService() {
     companion object {
@@ -44,11 +47,11 @@ class TimerService : BaseTimerService() {
         val remainingTime = model.remainingTimeInMs
 
         return NotificationCompat.Builder(this, NOT_CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_hourglass_empty)
-            .setContentTitle(getString(R.string.title_sleeptimer)).apply {
+            .setSmallIcon(sharedRes.drawable.ic_hourglass_empty)
+            .setContentTitle(getString(sharedRes.string.title_sleeptimer)).apply {
                 // Don't set color for Android S+ devices (Material You)
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-                    color = ContextCompat.getColor(this@TimerService, R.color.colorPrimary)
+                    color = ContextCompat.getColor(this@TimerService, sharedRes.color.colorPrimary)
                 }
             }
             .setOngoing(true)
@@ -61,25 +64,44 @@ class TimerService : BaseTimerService() {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .apply {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                    val chronoBase = SystemClock.elapsedRealtime() + remainingTime
+                val notifMgr = NotificationManagerCompat.from(this@TimerService)
 
-                    val remoteViews =
-                        RemoteViews(packageName, R.layout.chronometer_notif_content)
-                    remoteViews.setChronometerCountDown(R.id.chronometer, true)
-                    remoteViews.setChronometer(
-                        R.id.chronometer,
-                        chronoBase,
-                        null,
-                        model.isRunning
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN && notifMgr.canPostPromotedNotifications()) {
+                    setStyle(
+                        NotificationCompat.MetricStyle()
+                            .addMetric(
+                                NotificationCompat.Metric(
+                                    NotificationCompat.Metric.TimeDifference.forTimer(
+                                        SystemClock.elapsedRealtime() + remainingTime,
+                                        FORMAT_CHRONOMETER
+                                    ),
+                                    getString(sharedRes.string.timer_remaining_multiple)
+                                )
+                            )
                     )
-                    setCustomContentView(remoteViews)
+                    setRequestPromotedOngoing(true)
                 } else {
-                    setContentText(
-                        TimerStringFormatter.formatTimeRemaining(
-                            this@TimerService, remainingTime
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                        val chronoBase = SystemClock.elapsedRealtime() + remainingTime
+
+                        val remoteViews =
+                            RemoteViews(packageName, R.layout.chronometer_notif_content)
+                        remoteViews.setChronometerCountDown(R.id.chronometer, true)
+                        remoteViews.setChronometer(
+                            R.id.chronometer,
+                            chronoBase,
+                            null,
+                            model.isRunning
                         )
-                    )
+                        setCustomContentView(remoteViews)
+                    } else {
+                        setContentText(
+                            TimerStringFormatter.formatTimeRemaining(
+                                this@TimerService, remainingTime
+                            )
+                        )
+                    }
+                    setStyle(NotificationCompat.DecoratedCustomViewStyle())
                 }
 
                 val remainingMinsMs =
@@ -88,7 +110,7 @@ class TimerService : BaseTimerService() {
                     addAction(
                         0,
                         "+" + TimerStringFormatter.getNumberFormattedQuantityString(
-                            this@TimerService, R.plurals.minutes_short, 1
+                            this@TimerService, sharedRes.plurals.minutes_short, 1
                         ),
                         getExtend1MinPendingIntent()
                     )
@@ -97,13 +119,12 @@ class TimerService : BaseTimerService() {
                     addAction(
                         0,
                         "+" + TimerStringFormatter.getNumberFormattedQuantityString(
-                            this@TimerService, R.plurals.minutes_short, 5
+                            this@TimerService, sharedRes.plurals.minutes_short, 5
                         ),
                         getExtend5MinPendingIntent()
                     )
                 }
             }
-            .setStyle(NotificationCompat.DecoratedCustomViewStyle())
             .build()
     }
 

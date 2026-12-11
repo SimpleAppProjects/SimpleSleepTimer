@@ -3,25 +3,21 @@ package com.thewizrd.simplesleeptimer.wearable.tiles
 import android.content.Context
 import androidx.wear.protolayout.DeviceParametersBuilders
 import androidx.wear.protolayout.DimensionBuilders.expand
-import androidx.wear.protolayout.LayoutElementBuilders
 import androidx.wear.protolayout.LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER
+import androidx.wear.protolayout.LayoutElementBuilders.LayoutElement
 import androidx.wear.protolayout.LayoutElementBuilders.VERTICAL_ALIGN_CENTER
-import androidx.wear.protolayout.ModifiersBuilders
-import androidx.wear.protolayout.ModifiersBuilders.Clickable
-import androidx.wear.protolayout.ResourceBuilders
-import com.google.android.horologist.annotations.ExperimentalHorologistApi
-import com.google.android.horologist.tiles.images.drawableResToImageResource
-import com.google.android.horologist.tiles.render.SingleTileLayoutRendererWithState
+import androidx.wear.protolayout.layout.box
+import androidx.wear.protolayout.material3.MaterialScope
+import androidx.wear.protolayout.modifiers.LayoutModifier
+import androidx.wear.protolayout.modifiers.clickable
 import com.thewizrd.shared_resources.helpers.WearConnectionStatus
-import com.thewizrd.simplesleeptimer.R
 import com.thewizrd.simplesleeptimer.wearable.tiles.layouts.StartTimerLayout
 import com.thewizrd.simplesleeptimer.wearable.tiles.layouts.TimerProgressLayout
 import com.thewizrd.simplesleeptimer.wearable.tiles.layouts.WearConnectionStatusLayout
 import com.thewizrd.simplesleeptimer.wearable.tiles.layouts.getTapAction
 
-@OptIn(ExperimentalHorologistApi::class)
 class SleepTimerTileRenderer(context: Context, debugResourceMode: Boolean = false) :
-    SingleTileLayoutRendererWithState<TimerState, Unit>(context, debugResourceMode) {
+    SingleTileLayoutRendererWithState<TimerState>(context, debugResourceMode) {
     companion object {
         internal const val ID_5MIN = "id_5m"
         internal const val ID_10MIN = "id_10m"
@@ -35,83 +31,49 @@ class SleepTimerTileRenderer(context: Context, debugResourceMode: Boolean = fals
         internal const val ID_REMOTE_TIMER = "id_remote_timer_ico"
     }
 
-    override fun renderTile(
+    override fun MaterialScope.renderTile(
         state: TimerState,
         deviceParameters: DeviceParametersBuilders.DeviceParameters
-    ): LayoutElementBuilders.LayoutElement {
-        return LayoutElementBuilders.Box.Builder()
-            .setModifiers(
-                ModifiersBuilders.Modifiers.Builder()
-                    .setClickable(
-                        Clickable.Builder()
-                            .setId(if (state.isLocalTimer) ID_LOCAL_TIMER else ID_REMOTE_TIMER)
-                            .setOnClick(getTapAction(context, state.isLocalTimer))
-                            .build()
-                    )
-                    .build()
-            )
-            .setHeight(expand())
-            .setWidth(expand())
-            .setHorizontalAlignment(HORIZONTAL_ALIGN_CENTER)
-            .setVerticalAlignment(VERTICAL_ALIGN_CENTER)
-            .addContent(
+    ): LayoutElement {
+        return box(
+            modifier = LayoutModifier.clickable(
+                id = if (state.isLocalTimer) ID_LOCAL_TIMER else ID_REMOTE_TIMER,
+                action = getTapAction(context, state.isLocalTimer)
+            ),
+            height = expand(),
+            width = expand(),
+            horizontalAlignment = HORIZONTAL_ALIGN_CENTER,
+            verticalAlignment = VERTICAL_ALIGN_CENTER,
+            contents = arrayOf(
                 if (state is RemoteTimerTileState) {
                     if (state.connectionStatus == WearConnectionStatus.CONNECTED) {
-                        renderNormalTile(state, deviceParameters)
+                        renderNormalTile(state)
                     } else {
                         renderTileForConnectionStatus(
-                            state.connectionStatus,
-                            deviceParameters
+                            state.connectionStatus
                         )
                     }
                 } else {
-                    renderNormalTile(state, deviceParameters)
+                    renderNormalTile(state)
                 }
             )
-            .build()
-    }
-
-    private fun renderNormalTile(
-        state: TimerState,
-        deviceParameters: DeviceParametersBuilders.DeviceParameters
-    ): LayoutElementBuilders.LayoutElement {
-        return if (state.timerModel?.isRunning == true) {
-            TimerProgressLayout(
-                context = context,
-                deviceParameters,
-                state
-            )
-        } else {
-            StartTimerLayout(
-                context = context,
-                deviceParameters,
-                state
-            )
-        }
-    }
-
-    private fun renderTileForConnectionStatus(
-        connectionStatus: WearConnectionStatus,
-        deviceParameters: DeviceParametersBuilders.DeviceParameters
-    ): LayoutElementBuilders.LayoutElement {
-        return WearConnectionStatusLayout(context, deviceParameters, connectionStatus)
-    }
-
-    override fun ResourceBuilders.Resources.Builder.produceRequestedResources(
-        resourceState: Unit,
-        deviceParameters: DeviceParametersBuilders.DeviceParameters,
-        resourceIds: List<String>
-    ) {
-        val resources = mapOf(
-            ID_LOCAL_TIMER to R.drawable.ic_hourglass_empty,
-            ID_REMOTE_TIMER to R.drawable.ic_baseline_settings_remote_24
         )
+    }
 
-        (resourceIds.takeIf { it.isNotEmpty() } ?: resources.keys).forEach { key ->
-            resources[key]?.let { resId ->
-                addIdToImageMapping(key, drawableResToImageResource(resId))
-            }
+    private fun MaterialScope.renderNormalTile(
+        state: TimerState
+    ): LayoutElement {
+        return if (state.timerModel?.isRunning == true) {
+            TimerProgressLayout(context = context, state)
+        } else {
+            StartTimerLayout(context = context, state)
         }
+    }
+
+    private fun MaterialScope.renderTileForConnectionStatus(
+        connectionStatus: WearConnectionStatus
+    ): LayoutElement {
+        return WearConnectionStatusLayout(context, connectionStatus)
     }
 
     override fun getResourcesVersionForTileState(state: TimerState): String {

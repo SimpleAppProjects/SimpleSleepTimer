@@ -1,20 +1,19 @@
 package com.thewizrd.simplesleeptimer.wearable.tiles
 
 import android.content.Context
-import androidx.wear.protolayout.ResourceBuilders
+import androidx.wear.protolayout.material3.MaterialScope
 import androidx.wear.tiles.RequestBuilders
 import androidx.wear.tiles.TileBuilders
-import com.google.android.horologist.annotations.ExperimentalHorologistApi
-import com.google.android.horologist.tiles.SuspendingTileService
 import com.thewizrd.shared_resources.services.BaseTimerService
 import com.thewizrd.shared_resources.sleeptimer.TimerDataModel
 import com.thewizrd.shared_resources.utils.Logger
 import com.thewizrd.simplesleeptimer.services.TimerService
 import com.thewizrd.simplesleeptimer.utils.connectService
 
-@OptIn(ExperimentalHorologistApi::class)
-class SleepTimerLocalTileService : SuspendingTileService() {
+class SleepTimerLocalTileService : BaseM3TileService() {
     companion object {
+        private const val TAG = "SleepTimerLocalTileService"
+
         fun requestTileUpdate(context: Context) {
             getUpdater(context).requestUpdate(SleepTimerLocalTileService::class.java)
         }
@@ -24,16 +23,16 @@ class SleepTimerLocalTileService : SuspendingTileService() {
 
     override fun onCreate() {
         super.onCreate()
-        Logger.debug(this::class.java.simpleName, "creating service...")
+        Logger.debug(TAG, "creating service...")
     }
 
     override fun onDestroy() {
-        Logger.debug(this::class.java.simpleName, "destroying service...")
+        Logger.debug(TAG, "destroying service...")
         super.onDestroy()
     }
 
-    override suspend fun tileRequest(requestParams: RequestBuilders.TileRequest): TileBuilders.Tile {
-        val connectionPair = this.connectService<TimerService, BaseTimerService.LocalBinder>()
+    override suspend fun MaterialScope.tileResponse(requestParams: RequestBuilders.TileRequest): TileBuilders.Tile {
+        val connectionPair = connectService<TimerService, BaseTimerService.LocalBinder>()
         val timerBinder = connectionPair.first
         val serviceConnection = connectionPair.second
 
@@ -55,10 +54,8 @@ class SleepTimerLocalTileService : SuspendingTileService() {
         val model = TimerDataModel.getDataModel().toModel()
         val state = TimerTileState(true, model)
 
-        return tileRenderer.renderTimeline(state, requestParams)
-    }
-
-    override suspend fun resourcesRequest(requestParams: RequestBuilders.ResourcesRequest): ResourceBuilders.Resources {
-        return tileRenderer.produceRequestedResources(Unit, requestParams)
+        return with(tileRenderer) {
+            renderTimeline(state, requestParams)
+        }
     }
 }
